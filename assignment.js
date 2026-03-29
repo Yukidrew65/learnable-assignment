@@ -10,12 +10,12 @@
 import readline from "readline";
 import fs from "fs";
 
-const DATA_FILE_PATH = "myBlogPosts.json";
+const blogPostsFile = "myBlogPosts.json";
 
-const loadBlogPosts = () => {
+const getPosts = () => {
     try {
-        if (fs.existsSync(DATA_FILE_PATH)) {
-            const fileContent = fs.readFileSync(DATA_FILE_PATH, "utf-8");
+        if (fs.existsSync(blogPostsFile)) {
+            const fileContent = fs.readFileSync(blogPostsFile, "utf-8");
             return JSON.parse(fileContent || "[]");
         }
     } catch (error) {
@@ -24,42 +24,42 @@ const loadBlogPosts = () => {
     return [];
 };
 
-const saveBlogPosts = (postsData) => {
-    fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(postsData, null, 2), "utf-8");
+const savePosts = (posts) => {
+    fs.writeFileSync(blogPostsFile, JSON.stringify(posts, null, 2), "utf-8");
 };
 
-let cachedBlogPosts = loadBlogPosts();
+let posts = getPosts();
 
-const cliInterface = readline.createInterface({
+const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
 });
 
-const processCommand = (userInput) => {
-    switch (userInput) {
+const handleInput = (choice) => {
+    switch (choice) {
         case "1":
-            handleCreatePost();
+            createPost();
             break;
         case "2":
-            handleViewPosts();
+            viewPosts();
             break;
         case "3":
-            handleUpdatePost();
+            updatePost();
             break;
         case "4":
-            handleDeletePost();
+            deletePost();
             break;
         case "5":
             console.log("Shutting down the Blog Management System...");
-            cliInterface.close();
+            rl.close();
             break;
         default:
             console.log("Invalid selection. Please enter a valid option.");
-            renderMainMenu();
+            showMenu();
     }
 };
 
-const renderMainMenu = () => {
+const showMenu = () => {
     console.log(`
 Welcome to the Blog Management System!
 Please choose an option:
@@ -70,82 +70,82 @@ Please choose an option:
 5. Exit
 
         `);
-    cliInterface.question(
+    rl.question(
         "Choose an option from the list above (1-5): ",
-        (userInput) => {
-            processCommand(userInput);
+        (choice) => {
+            handleInput(choice);
         },
     );
 };
 
-const handleCreatePost = () => {
-    cliInterface.question("Enter the title of your blog post: ", (postTitle) => {
-        cliInterface.question("Enter the content of your blog post: ", (postContent) => {
+const createPost = () => {
+    rl.question("Enter the title of your blog post: ", (title) => {
+        rl.question("Enter the content of your blog post: ", (content) => {
             const timestamp = new Date().toLocaleString();
-            cachedBlogPosts.push({ title: postTitle, content: postContent, createdAt: timestamp });
-            saveBlogPosts(cachedBlogPosts);
+            posts.push({ title: title, content: content, createdAt: timestamp });
+            savePosts(posts);
             console.log("Blog post created successfully.");
-            renderMainMenu();
+            showMenu();
         });
     });
 };
 
-const handleViewPosts = () => {
-    cachedBlogPosts = loadBlogPosts();
+const viewPosts = () => {
+    posts = getPosts();
     console.log("\n--- My Blog Posts ---");
-    if (cachedBlogPosts.length === 0) {
+    if (posts.length === 0) {
         console.log(
             "\nNo blog posts found. Please create a new post to view it here.",
         );
     } else {
-        cachedBlogPosts.forEach(({ title, content, createdAt }, index) => {
+        posts.forEach(({ title, content, createdAt }, index) => {
             console.log(`\n[Post ${index + 1}]`);
             console.log(`Title: ${title}`);
             console.log(`Content: ${content}`);
             console.log(`Created At: ${createdAt}`);
         });
     }
-    renderMainMenu();
+    showMenu();
 };
 
-const handleUpdatePost = () => {
-    if (cachedBlogPosts.length === 0) {
+const updatePost = () => {
+    if (posts.length === 0) {
         console.log(
             "\nNo blog posts found. Please create a new post before attempting an update.",
         );
-        return renderMainMenu();
+        return showMenu();
     }
 
-    cliInterface.question(
+    rl.question(
         "Enter the ID (number) of the blog post you wish to edit: ",
-        (inputIndex) => {
-            const parsedIndex = parseInt(inputIndex, 10) - 1;
+        (id) => {
+            const index = parseInt(id, 10) - 1;
 
-            if (isNaN(parsedIndex)) {
+            if (isNaN(index)) {
                 console.log("\nInvalid input. Please provide a numeric value.");
-                return handleUpdatePost();
+                return updatePost();
             }
 
-            if (parsedIndex >= 0 && parsedIndex < cachedBlogPosts.length) {
-                const targetPost = cachedBlogPosts[parsedIndex];
-                console.log(`\nEditing Post [${parsedIndex + 1}]:`);
+            if (index >= 0 && index < posts.length) {
+                const targetPost = posts[index];
+                console.log(`\nEditing Post [${index + 1}]:`);
                 console.log(`Current Title: ${targetPost.title}`);
                 console.log(`Current Content: ${targetPost.content}`);
 
-                cliInterface.question(
+                rl.question(
                     "Enter the new title (leave blank to retain current): ",
-                    (updatedTitle) => {
-                        cliInterface.question(
+                    (newTitle) => {
+                        rl.question(
                             "Enter the new content (leave blank to retain current): ",
-                            (updatedContent) => {
-                                cachedBlogPosts[parsedIndex] = {
+                            (newContent) => {
+                                posts[index] = {
                                     ...targetPost,
-                                    title: updatedTitle || targetPost.title,
-                                    content: updatedContent || targetPost.content,
+                                    title: newTitle || targetPost.title,
+                                    content: newContent || targetPost.content,
                                 };
-                                saveBlogPosts(cachedBlogPosts);
+                                savePosts(posts);
                                 console.log("Blog post updated successfully.");
-                                renderMainMenu();
+                                showMenu();
                             },
                         );
                     },
@@ -154,42 +154,42 @@ const handleUpdatePost = () => {
                 console.log(
                     "\nBlog post not found. Please ensure the post ID is valid.",
                 );
-                renderMainMenu();
+                showMenu();
             }
         },
     );
 };
 
-const handleDeletePost = () => {
-    if (cachedBlogPosts.length === 0) {
+const deletePost = () => {
+    if (posts.length === 0) {
         console.log(
             "\nNo blog posts found. Please create a new post before attempting deletion.",
         );
-        return renderMainMenu();
+        return showMenu();
     }
 
-    cliInterface.question(
+    rl.question(
         "Enter the ID (number) of the blog post you wish to delete: ",
-        (inputIndex) => {
-            const parsedIndex = parseInt(inputIndex, 10) - 1;
+        (id) => {
+            const index = parseInt(id, 10) - 1;
 
-            if (isNaN(parsedIndex)) {
+            if (isNaN(index)) {
                 console.log("\nInvalid input. Please provide a numeric value.");
-                return handleDeletePost();
+                return deletePost();
             }
 
-            if (parsedIndex >= 0 && parsedIndex < cachedBlogPosts.length) {
-                cachedBlogPosts.splice(parsedIndex, 1);
-                saveBlogPosts(cachedBlogPosts);
+            if (index >= 0 && index < posts.length) {
+                posts.splice(index, 1);
+                savePosts(posts);
                 console.log("Blog post deleted successfully.");
             } else {
                 console.log(
                     "\nBlog post not found. Please ensure the post ID is valid.",
                 );
             }
-            renderMainMenu();
+            showMenu();
         },
     );
 };
 
-renderMainMenu();
+showMenu();
